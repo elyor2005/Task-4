@@ -16,42 +16,54 @@ class ProvablyFairGenerator {
     }
   }
 
-  // range: integer > 0
-  // label: optional string to prefix printed prompts (e.g., "1st ", "2nd ")
-  async generate(range, label = "") {
+  /**
+   * Generates a provably fair random number and HMAC for Morty
+   * @param {number} range - positive integer, number of boxes
+   * @returns {object} { mortyValue, keyHex, hmac }
+   */
+  async generate(range) {
     if (!Number.isInteger(range) || range <= 0)
       throw new Error("range must be positive integer");
 
-    // generate key bytes
-    const key = RandomKeyManager.createKey(); // Buffer
-    const mortyValue = crypto.randomInt(range);
+    // 1. Morty chooses where to hide the gun
+    const key = RandomKeyManager.createKey(); // secret key
+    const mortyValue = crypto.randomInt(range); // hidden gun position
 
-    // compute HMAC (sha3-256) of message = mortyValue as string
+    // 2. Commit with HMAC
     const hmac = crypto
       .createHmac(this.algorithm, key)
       .update(String(mortyValue))
       .digest("hex")
       .toUpperCase();
 
-    // print HMAC to user
-    this.io.print(`${label}Morty: HMAC=${hmac}`);
-
-    // ask Rick for his number in range
-    const rickValue = await this.io.askInt(
-      `${label}Morty: Rick, enter your number [0,${range}) so you don’t whine later that I cheated, alright? `,
-      0,
-      range - 1
+    this.io.print(`Morty: HMAC=${hmac}`);
+    this.io.print(
+      `Morty: Okay Rick, I've hidden the gun in one of the ${range} boxes.`
     );
 
-    // compute final
-    const final = (mortyValue + rickValue) % range;
+    // 3. Reveal Morty’s secret
+    this.io.print(`Morty: My secret key was: ${RandomKeyManager.toHex(key)}`);
+    this.io.print(`Morty: My hidden box was: ${mortyValue}`);
+
+    // 4. Verify HMAC
+    const verify = crypto
+      .createHmac(this.algorithm, key)
+      .update(String(mortyValue))
+      .digest("hex")
+      .toUpperCase();
+
+    if (verify !== hmac) {
+      this.io.print(
+        "❌ ERROR: HMAC verification failed! Something went wrong."
+      );
+    } else {
+      this.io.print("✅ HMAC verified successfully.");
+    }
 
     return {
-      final,
       mortyValue,
       keyHex: RandomKeyManager.toHex(key),
       hmac,
-      rickValue,
     };
   }
 }

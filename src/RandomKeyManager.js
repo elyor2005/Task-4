@@ -1,14 +1,12 @@
-// src/RandomKeyManager.js
 const crypto = require("crypto");
 
 class RandomKeyManager {
   static createKey() {
-    // 32 bytes = 256 bits
-    return crypto.randomBytes(32);
+    return crypto.randomBytes(32); // 256-bit
   }
 
-  static toHex(buf) {
-    return Buffer.from(buf).toString("hex").toUpperCase();
+  static toHex(buffer) {
+    return buffer.toString("hex").toUpperCase();
   }
 }
 
